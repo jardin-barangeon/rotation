@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Jardin du Barangeon – V11 Pro (GitHub + Google Drive)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+body{margin:0;background:#0f0f0f;font-family:Arial,sans-serif;color:#fff}
+header{padding:15px;text-align:center;background:#1a1a1a;font-size:20px;font-weight:bold;border-bottom:3px solid #6ccf5f}
+nav{display:flex;background:#1c1c1c;border-bottom:2px solid #333}
+nav div{flex:1;padding:10px;text-align:center;cursor:pointer;font-size:14px}
+nav div.active{background:#6ccf5f;color:#000;font-weight:bold}
+.view{display:none;padding:15px}
+.card{background:#1e1e1e;padding:15px;margin-top:10px;border-radius:8px;border-left:4px solid #6ccf5f}
+.button{padding:10px;width:100%;border:none;border-radius:6px;background:#6ccf5f;color:#000;font-weight:bold;margin-top:10px;cursor:pointer}
+.button.secondary{background:#444;color:#fff}
+.input,select,textarea{width:100%;padding:10px;margin-top:8px;border-radius:6px;border:none;background:#2a2a2a;color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.structure{background:#222;padding:15px;border-radius:8px;text-align:center;cursor:pointer;border:2px solid #6ccf5f}
+.task{background:#222;padding:8px;margin:5px 0;border-radius:5px;border-left:3px solid #6ccf5f;font-size:14px}
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.75);display:none;align-items:center;justify-content:center;z-index:10}
+.modal-box{background:#1e1e1e;padding:20px;border-radius:10px;width:90%;max-width:420px}
+.history-item{margin-top:5px;font-size:13px;color:#ddd}
+.history-title{margin-top:10px;font-weight:bold;color:#6ccf5f}
+.badge{display:inline-block;padding:2px 6px;border-radius:4px;font-size:11px;margin-left:4px}
+.badge-warning{background:#ff9800;color:#000}
+.badge-ok{background:#4caf50;color:#000}
+small{color:#aaa}
+#driveStatus{margin-top:8px;font-size:12px;color:#ccc}
+</style>
+</head>
+
+<body>
+
+<header>🌱 Jardin du Barangeon – Version 11 Pro</header>
+
+<nav>
+  <div class="tab active" onclick="openTab(event,'structures')">🏡 Espaces</div>
+  <div class="tab" onclick="openTab(event,'planches')">📋 Planches</div>
+  <div class="tab" onclick="openTab(event,'calendar')">📆 Calendrier</div>
+  <div class="tab" onclick="openTab(event,'meteo')">🌦️ Météo</div>
+  <div class="tab" onclick="openTab(event,'export')">📦 Sauvegarde / PDF / Drive</div>
+</nav>
+
+<!-- STRUCTURES -->
+<div id="structures" class="view" style="display:block">
+  <h2>🏡 Serres / Jardins</h2>
+  <input id="structName" class="input" placeholder="Nom de l'espace (ex : Serre 1, Jardin Nord)">
+  <button class="button" onclick="addStructure()">Créer un espace</button>
+  <div id="structList" class="grid"></div>
+</div>
+
+<!-- PLANCHES -->
+<div id="planches" class="view">
+  <h2>📋 Planches</h2>
+  <div id="plancheContent">Sélectionnez un espace.</div>
+</div>
+
+<!-- CALENDRIER -->
+<div id="calendar" class="view">
+  <h2>📆 Calendrier des tâches</h2>
+  <small>Affiche toutes les tâches (préparation, semis, désherbage, récolte) triées par date.</small>
+  <div id="calendarContent" style="margin-top:10px;"></div>
+  <button class="button secondary" onclick="checkTodayNotifications()">🔔 Vérifier les tâches d'aujourd'hui</button>
+  <small><br>Les notifications système ne fonctionnent que si l'application est ouverte et si tu as autorisé les notifications du navigateur.</small>
+</div>
+
+<!-- METEO -->
+<div id="meteo" class="view">
+  <h2>🌦️ Météo par ville</h2>
+  <small>
+    Saisis une ville (ex : <b>Vignoux-sur-Barangeon</b>, <b>Bourges</b>, <b>Nantes</b>).<br>
+    Connexion internet nécessaire pour récupérer les prévisions.
+  </small>
+  <input id="cityInput" class="input" placeholder="Entrer une ville...">
+  <button class="button" onclick="searchCity()">Rechercher la météo</button>
+  <div id="meteoBox" style="margin-top:15px;"></div>
+</div>
+
+<!-- EXPORT / BACKUP / DRIVE -->
+<div id="export" class="view">
+  <h2>📦 Sauvegarde locale & PDF</h2>
+  <p><b>1. Sauvegarde locale (JSON)</b></p>
+  <small>Tu peux copier ce texte et le coller dans un fichier .txt ou dans Google Drive pour garder une sauvegarde manuelle.</small>
+  <textarea id="backupBox" rows="7" readonly></textarea>
+  <button class="button secondary" onclick="refreshBackup()">🔁 Rafraîchir la sauvegarde</button>
+
+  <p style="margin-top:20px;"><b>2. Importer une sauvegarde</b></p>
+  <small>Colle ici une sauvegarde JSON générée plus haut puis clique sur “Importer”.</small>
+  <textarea id="restoreBox" rows="5"></textarea>
+  <button class="button" onclick="restoreBackup()">📥 Importer la sauvegarde</button>
+
+  <p style="margin-top:20px;"><b>3. PDF BPREA</b></p>
+  <small>Clique sur le bouton ci-dessous pour générer un aperçu imprimable (Ctrl+P → Enregistrer en PDF).</small><br>
+  <button class="button secondary" onclick="openPrintView()">🖨️ Générer une vue imprimable</button>
+
+  <hr style="margin:25px 0;border-color:#333">
+
+  <h2>☁️ Sauvegarde Google Drive (BETA GitHub Pages)</h2>
+  <small>
+    Cette partie fonctionne uniquement si tu héberges ce fichier sur un domaine HTTPS (GitHub Pages par exemple)
+    et si tu as configuré un projet Google Cloud avec Drive API.<br>
+    ➜ Remplacer <code>CLIENT_ID</code> et <code>API_KEY</code> dans le code.
+  </small>
+  <button class="button" onclick="handleAuthClick()">🔐 Se connecter à Google</button>
+  <button class="button secondary" onclick="saveToDrive()">📤 Sauvegarder sur Drive</button>
+  <button class="button secondary" onclick="loadFromDrive()">📥 Charger depuis Drive</button>
+  <div id="driveStatus"></div>
+</div>
+
+<!-- MODAL : AJOUT CULTURE -->
+<div id="modal" class="modal">
+  <div class="modal-box">
+    <h2>Ajouter une culture</h2>
+
+    <label>Culture :</label>
+    <select id="cultureSelect" class="input">
+      <option value="">-- Choisir --</option>
+      <option>carotte</option>
+      <option>radis</option>
+      <option>salade</option>
+      <option>tomate</option>
+      <option>courgette</option>
+      <option>haricot</option>
+      <option>pomme de terre</option>
+      <option>poireau</option>
+      <option>piment</option>
+      <option>poivron</option>
+      <option>concombre</option>
+      <option>chou</option>
+      <option>ail</option>
+      <option>oignon</option>
+      <option>épinard</option>
+      <option>betterave</option>
+      <option>céleri</option>
+      <option>navet</option>
+      <option>laitue</option>
+      <option>pois</option>
+    </select>
+
+    <label>Variété (facultatif) :</label>
+    <input id="varieteInput" class="input" placeholder="ex : Nantaise, Batavia, Romaine...">
+
+    <label>Date de semis :</label>
+    <input id="semisInput" class="input" type="date">
+
+    <button class="button" onclick="validateCulture()">Ajouter la culture</button>
+    <button class="button secondary" onclick="closeModal()">Annuler</button>
+  </div>
+</div>
+
+<!-- Google API (Drive) -->
+<script src="https://apis.google.com/js/api.js"></script>
+
+<script>
+// ---------- UTILITAIRES GÉNÉRAUX ----------
+function normalize(t){
+  return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+}
+
+// Durées moyennes de culture (jours)
+let durations = {
+  "carotte":90,"radis":25,"salade":45,"tomate":120,"courgette":60,"haricot":55,
+  "pomme de terre":110,"poireau":140,"piment":120,"poivron":120,"concombre":55,
+  "chou":80,"ail":240,"oignon":180,"epinard":40,"betterave":70,"celeri":130,
+  "navet":60,"laitue":45,"pois":70
+};
+
+// Structures & données
+let structures = JSON.parse(localStorage.getItem("structures_v11") || "[]");
+let planches   = JSON.parse(localStorage.getItem("planches_v11") || "{}");
+let tasks      = JSON.parse(localStorage.getItem("tasks_v11") || "[]");
+
+let activeStruct = "";
+let activePlanche = "";
+
+// Sauvegarde globale
+function save(){
+  localStorage.setItem("structures_v11", JSON.stringify(structures));
+  localStorage.setItem("planches_v11", JSON.stringify(planches));
+  localStorage.setItem("tasks_v11", JSON.stringify(tasks));
+  refreshBackupTextbox();
+}
+
+// Navigation entre onglets
+function openTab(ev,id){
+  document.querySelectorAll('.view').forEach(v => v.style.display='none');
+  document.getElementById(id).style.display='block';
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  ev.target.classList.add('active');
+  if(id === "calendar") loadCalendar();
+  if(id === "export") refreshBackupTextbox();
+}
+
+// --------- ESPACES ----------
+function addStructure(){
+  let n = document.getElementById("structName").value.trim();
+  if(!n) return alert("Nom obligatoire !");
+  if(!planches[n]) planches[n] = [];
+  structures.push(n);
+  save();
+  displayStructures();
+  document.getElementById("structName").value = "";
+}
+
+function displayStructures(){
+  let html = "";
+  structures.forEach(n => {
+    html += `<div class="structure" onclick="openStructure('${n}')">${n}</div>`;
+  });
+  document.getElementById("structList").innerHTML = html;
+}
+
+// --------- PLANCHES ----------
+function openStructure(name){
+  activeStruct = name;
+  let tabPlanches = Array.from(document.querySelectorAll('.tab')).find(t => t.textContent.includes('Planches'));
+  if(tabPlanches) openTab({target:tabPlanches},'planches');
+
+  if(!planches[name]) planches[name] = [];
+
+  let html = `<h3>${name}</h3>
+    <input id='plancheName' class='input' placeholder='Nom de la planche'>
+    <button class='button' onclick='addPlanche()'>Ajouter une planche</button><br><br>`;
+
+  planches[name].forEach(p => {
+    let hist = "";
+    if(p.cultures && p.cultures.length > 0){
+      hist += `<div class="history-title">Historique :</div>`;
+      p.cultures.forEach(c => {
+        hist += `<div class="history-item">🌱 ${c.culture}${c.variete ? " ("+c.variete+")" : ""} – semis ${c.semis} → récolte ${c.recolte}</div>`;
+      });
+      let rotationWarn = checkSimpleRotation(p.cultures);
+      if(rotationWarn){
+        hist += `<div class="history-item"><span class="badge badge-warning">Rotation ⚠</span> ${rotationWarn}</div>`;
+      }else{
+        hist += `<div class="history-item"><span class="badge badge-ok">Rotation OK</span></div>`;
+      }
+    } else {
+      hist += `<div class="history-item">Aucune culture enregistrée.</div>`;
+    }
+
+    html += `
+      <div class="card">
+        <b>🌱 ${p.nom}</b><br>
+        <button class="button" onclick="openAddCulture('${p.nom}')">Ajouter une culture</button>
+        ${hist}
+      </div>
+    `;
+  });
+
+  document.getElementById("plancheContent").innerHTML = html;
+}
+
+function addPlanche(){
+  let n = document.getElementById("plancheName").value.trim();
+  if(!n) return alert("Nom obligatoire");
+  if(!planches[activeStruct]) planches[activeStruct] = [];
+  planches[activeStruct].push({nom:n, cultures:[]});
+  save();
+  openStructure(activeStruct);
+}
+
+// --------- ROTATION SIMPLE ----------
+function checkSimpleRotation(cultures){
+  if(cultures.length < 2) return "";
+  let sorted = cultures.slice().sort((a,b)=> a.semis > b.semis ? 1 : -1);
+  for(let i=1;i<sorted.length;i++){
+    let prev = sorted[i-1];
+    let cur  = sorted[i];
+    if(normalize(prev.culture) === normalize(cur.culture)){
+      let d1 = new Date(prev.semis);
+      let d2 = new Date(cur.semis);
+      let diffDays = (d2 - d1) / (1000*60*60*24);
+      if(diffDays < 365*2){
+        return `${cur.culture} revient trop vite après ${prev.culture} (${Math.round(diffDays/365)} an).`;
+      }
+    }
+  }
+  return "";
+}
+
+// --------- MODAL CULTURE ----------
+function openAddCulture(plancheNom){
+  activePlanche = plancheNom;
+  document.getElementById("cultureSelect").value = "";
+  document.getElementById("varieteInput").value = "";
+  document.getElementById("semisInput").value = "";
+  document.getElementById("modal").style.display = "flex";
+}
+function closeModal(){ document.getElementById("modal").style.display = "none"; }
+
+function validateCulture(){
+  let c = document.getElementById("cultureSelect").value;
+  if(!c) return alert("Choisis une culture !");
+  let key = normalize(c);
+
+  let variete = document.getElementById("varieteInput").value.trim();
+  let semis = document.getElementById("semisInput").value;
+  if(!semis) return alert("Choisis une date de semis !");
+
+  let d = durations[key];
+  if(!d){
+    alert("Culture non reconnue dans la base.");
+    return;
+  }
+
+  let dt = new Date(semis);
+  dt.setDate(dt.getDate() + d);
+  let rec = dt.toISOString().split("T")[0];
+
+  let nomFinal = c + (variete ? " ("+variete+")" : "");
+
+  tasks.push({date:semis, task:"Semis "+nomFinal,      planche:activePlanche});
+  tasks.push({date:semis, task:"Préparation sol",      planche:activePlanche});
+  tasks.push({date:semis, task:"Désherbage "+nomFinal, planche:activePlanche});
+  tasks.push({date:rec,   task:"Récolte "+nomFinal,    planche:activePlanche});
+
+  let liste = planches[activeStruct] || [];
+  let bed = liste.find(b => b.nom === activePlanche);
+  if(bed){
+    if(!bed.cultures) bed.cultures = [];
+    bed.cultures.push({
+      culture: c,
+      variete: variete,
+      semis: semis,
+      recolte: rec
+    });
+  }
+
+  save();
+  closeModal();
+
+  alert("Culture ajoutée :\n🌱 "+nomFinal+"\n📅 Récolte prévue : "+rec);
+  openStructure(activeStruct);
+}
+
+// --------- CALENDRIER ----------
+function loadCalendar(){
+  let html = "";
+  if(tasks.length === 0){
+    html = "<p>Aucune tâche pour le moment.</p>";
+  } else {
+    let sorted = tasks.slice().sort((a,b)=> a.date > b.date ? 1 : -1);
+    let currentDate = "";
+    sorted.forEach(t => {
+      if(t.date !== currentDate){
+        currentDate = t.date;
+        html += `<h4 style="margin-top:10px;">📅 ${currentDate}</h4>`;
+      }
+      html += `<div class="task">• ${t.task} <small>(${t.planche})</small></div>`;
+    });
+  }
+  document.getElementById("calendarContent").innerHTML = html;
+}
+
+function checkTodayNotifications(){
+  let today = new Date().toISOString().split("T")[0];
+  let todayTasks = tasks.filter(t => t.date === today);
+  if(todayTasks.length === 0){
+    alert("Aucune tâche prévue aujourd'hui.");
+    return;
+  }
+  let msg = "Tâches du jour :\n";
+  todayTasks.forEach(t => { msg += "- "+t.task+" ("+t.planche+")\n"; });
+  alert(msg);
+
+  if("Notification" in window){
+    if(Notification.permission === "granted"){
+      new Notification("Tâches du jour", {body: todayTasks.length+" tâche(s) à réaliser aujourd'hui."});
+    } else if(Notification.permission !== "denied"){
+      Notification.requestPermission().then(p => {
+        if(p === "granted"){
+          new Notification("Tâches du jour", {body: todayTasks.length+" tâche(s) à réaliser aujourd'hui."});
+        }
+      });
+    }
+  }
+}
+
+// --------- METEO PAR VILLE ----------
+function weatherLabel(code){
+  code = Number(code);
+  if(code === 0) return "☀️ Ciel dégagé";
+  if(code === 1 || code === 2) return "⛅ Plutôt ensoleillé";
+  if(code === 3) return "☁️ Ciel couvert";
+  if(code === 45 || code === 48) return "🌫️ Brouillard";
+  if(code === 51 || code === 53 || code === 55) return "🌦️ Bruine";
+  if(code === 56 || code === 57) return "🌦️ Bruine verglaçante";
+  if(code === 61 || code === 63 || code === 65) return "🌧️ Pluie";
+  if(code === 66 || code === 67) return "🌧️ Pluie verglaçante";
+  if(code === 71 || code === 73 || code === 75) return "❄️ Neige";
+  if(code === 77) return "❄️ Neige roulée";
+  if(code === 80 || code === 81 || code === 82) return "🌧️ Averses";
+  if(code === 85 || code === 86) return "❄️ Averses de neige";
+  if(code === 95) return "⛈️ Orage";
+  if(code === 96 || code === 99) return "⛈️ Orage violent (grêle)";
+  return "🔎 Temps inconnu";
+}
+function windDirectionText(deg){
+  if(deg === null || deg === undefined) return "N/A";
+  deg = Number(deg);
+  const dirs = ["N","NE","E","SE","S","SO","O","NO","N"];
+  let idx = Math.round(deg/45);
+  return dirs[idx] || "N";
+}
+function searchCity(){
+  let city = document.getElementById("cityInput").value.trim();
+  let box = document.getElementById("meteoBox");
+  if(!city){
+    alert("Entre une ville.");
+    return;
+  }
+  box.innerHTML = "🔎 Recherche de la ville...";
+
+  let url = "https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(city)+"&count=1";
+  fetch(url)
+    .then(r=>r.json())
+    .then(data=>{
+      if(!data.results || data.results.length === 0){
+        box.innerHTML = "❌ Ville introuvable.";
+        return;
+      }
+      let res = data.results[0];
+      let lat = res.latitude;
+      let lon = res.longitude;
+
+      box.innerHTML = "📍 "+res.name+" ("+lat.toFixed(3)+", "+lon.toFixed(3)+")<br>Chargement météo...";
+      loadWeather(lat, lon);
+    })
+    .catch(e=>{
+      console.error(e);
+      box.innerHTML = "❌ Erreur de connexion.";
+    });
+}
+function loadWeather(lat,lon){
+  let box = document.getElementById("meteoBox");
+  let url = "https://api.open-meteo.com/v1/forecast?latitude="+lat+"&longitude="+lon+
+            "&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max,winddirection_10m_dominant&timezone=auto";
+
+  fetch(url)
+    .then(r=>r.json())
+    .then(data=>{
+      if(!data.daily){
+        box.innerHTML = "❌ Impossible de lire la météo.";
+        return;
+      }
+      let d = data.daily;
+      let html = "<h3>Prévisions 7 jours</h3>";
+
+      for(let i=0;i<d.time.length;i++){
+        let code = d.weathercode[i];
+        let label = weatherLabel(code);
+        let tmax = d.temperature_2m_max[i];
+        let tmin = d.temperature_2m_min[i];
+        let rain = d.precipitation_sum[i];
+        let wind = d.windspeed_10m_max[i];
+        let wdir = d.winddirection_10m_dominant[i];
+
+        html += `
+        <div class="task">
+          <b>${d.time[i]}</b><br>
+          ${label}<br>
+          🌡️ Max : ${tmax}°C – Min : ${tmin}°C<br>
+          🌧️ Pluie : ${rain} mm<br>
+          💨 Vent : ${wind} km/h (${windDirectionText(wdir)})
+        </div>`;
+      }
+
+      box.innerHTML = html;
+    })
+    .catch(e=>{
+      console.error(e);
+      box.innerHTML = "❌ Erreur de récupération météo.";
+    });
+}
+
+// --------- SAUVEGARDE JSON ----------
+function refreshBackupTextbox(){
+  let backup = {
+    structures: structures,
+    planches:   planches,
+    tasks:      tasks
+  };
+  document.getElementById("backupBox").value = JSON.stringify(backup,null,2);
+}
+function refreshBackup(){ refreshBackupTextbox(); alert("Sauvegarde mise à jour."); }
+
+function restoreBackup(){
+  let txt = document.getElementById("restoreBox").value.trim();
+  if(!txt) return alert("Colle une sauvegarde JSON d'abord.");
+  try{
+    let obj = JSON.parse(txt);
+    structures = obj.structures || [];
+    planches   = obj.planches   || {};
+    tasks      = obj.tasks      || [];
+    save();
+    displayStructures();
+    alert("Sauvegarde importée avec succès !");
+  }catch(e){
+    alert("JSON invalide : impossible d'importer.");
+  }
+}
+
+// --------- PDF ----------
+function openPrintView(){
+  let w = window.open("", "_blank");
+  let html = "<html><head><meta charset='UTF-8'><title>Jardin du Barangeon – Export</title>";
+  html += "<style>body{font-family:Arial,sans-serif;} h2{border-bottom:1px solid #ccc;} .bloc{margin-bottom:15px;} small{color:#555;}</style>";
+  html += "</head><body>";
+  html += "<h1>Jardin du Barangeon – Synthèse des planches</h1>";
+
+  structures.forEach(s=>{
+    html += "<h2>📍 "+s+"</h2>";
+    let arr = planches[s] || [];
+    if(arr.length===0){
+      html += "<p><i>Aucune planche.</i></p>";
+    }else{
+      arr.forEach(p=>{
+        html += "<div class='bloc'><b>🌱 "+p.nom+"</b><br>";
+        if(p.cultures && p.cultures.length>0){
+          html += "<ul>";
+          p.cultures.forEach(c=>{
+            html += "<li>"+c.culture+(c.variete?" ("+c.variete+")":"")+" : semis "+c.semis+" – récolte "+c.recolte+"</li>";
+          });
+          html += "</ul>";
+        }else{
+          html += "<small>Aucune culture enregistrée.</small>";
+        }
+        html += "</div>";
+      });
+    }
+  });
+
+  html += "<hr><h2>📆 Tâches</h2>";
+  let sorted = tasks.slice().sort((a,b)=> a.date > b.date ? 1 : -1);
+  if(sorted.length===0){
+    html += "<p>Aucune tâche.</p>";
+  }else{
+    html += "<ul>";
+    sorted.forEach(t=>{
+      html += "<li>"+t.date+" – "+t.task+" ("+t.planche+")</li>";
+    });
+    html += "</ul>";
+  }
+
+  html += "</body></html>";
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+  w.focus();
+}
+
+// --------- GOOGLE DRIVE (BETA) ----------
+const CLIENT_ID = "A_REMPLACER_PAR_TON_CLIENT_ID.apps.googleusercontent.com";
+const API_KEY   = "A_REMPLACER_PAR_TA_API_KEY";
+const DISCOVERY_DOCS = ["https://www.googleapis.com/discovery/v1/apis/drive/v3/rest"];
+const SCOPES = "https://www.googleapis.com/auth/drive.file";
+
+let gapiInited = false;
+let gapiAuthed = false;
+let currentFileId = null;
+
+function updateDriveStatus(msg){
+  document.getElementById("driveStatus").textContent = msg;
+}
+
+function gapiLoaded(){
+  gapi.load("client:auth2", initGapiClient);
+}
+
+function initGapiClient(){
+  gapi.client.init({
+    apiKey: API_KEY,
+    clientId: CLIENT_ID,
+    discoveryDocs: DISCOVERY_DOCS,
+    scope: SCOPES
+  }).then(()=>{
+    gapiInited = true;
+    updateDriveStatus("Google API initialisée. Clique sur 'Se connecter à Google'.");
+  }, (error)=>{
+    console.error(error);
+    updateDriveStatus("Erreur d'initialisation Google API (vérifie API_KEY / CLIENT_ID).");
+  });
+}
+
+function handleAuthClick(){
+  if(!gapiInited){
+    updateDriveStatus("Chargement de Google API...");
+    gapiLoaded();
+    setTimeout(()=>{ // petit délai
+      if(!gapiInited) updateDriveStatus("Patiente un peu puis réessaie.");
+    }, 2000);
+    return;
+  }
+  gapi.auth2.getAuthInstance().signIn().then(()=>{
+    gapiAuthed = true;
+    updateDriveStatus("Connecté à Google Drive ✔");
+  }).catch(err=>{
+    console.error(err);
+    updateDriveStatus("Connexion Google annulée ou refusée.");
+  });
+}
+
+function saveToDrive(){
+  if(!gapiInited){ updateDriveStatus("Google API non initialisée."); return; }
+  if(!gapiAuthed){ updateDriveStatus("Tu dois d'abord cliquer sur 'Se connecter à Google'."); return; }
+
+  let backup = {
+    structures: structures,
+    planches:   planches,
+    tasks:      tasks
+  };
+  let content = JSON.stringify(backup);
+
+  updateDriveStatus("Sauvegarde en cours vers Drive...");
+
+  let boundary = "foo_bar_baz_"+Date.now();
+  let delimiter = "--" + boundary;
+  let close_delim = "--" + boundary + "--";
+
+  let metadata = {
+    name: "jardin-barangeon-save.json",
+    mimeType: "application/json"
+  };
+
+  let multipartRequestBody =
+    delimiter + "\r\n" +
+    "Content-Type: application/json; charset=UTF-8\r\n\r\n" +
+    JSON.stringify(metadata) + "\r\n" +
+    delimiter + "\r\n" +
+    "Content-Type: application/json\r\n\r\n" +
+    content + "\r\n" +
+    close_delim;
+
+  // On crée toujours un nouveau fichier (simple). On pourrait aussi rechercher et mettre à jour.
+  gapi.client.request({
+    path: "/upload/drive/v3/files",
+    method: "POST",
+    params: {uploadType: "multipart"},
+    headers: { "Content-Type": "multipart/related; boundary=" + boundary },
+    body: multipartRequestBody
+  }).then((res)=>{
+    currentFileId = res.result.id;
+    updateDriveStatus("Sauvegarde envoyée sur Drive ✔ (id: "+currentFileId+")");
+  }, (err)=>{
+    console.error(err);
+    updateDriveStatus("Erreur lors de la sauvegarde Drive.");
+  });
+}
+
+function loadFromDrive(){
+  if(!gapiInited){ updateDriveStatus("Google API non initialisée."); return; }
+  if(!gapiAuthed){ updateDriveStatus("Tu dois d'abord cliquer sur 'Se connecter à Google'."); return; }
+
+  updateDriveStatus("Recherche de la dernière sauvegarde dans Drive...");
+
+  gapi.client.drive.files.list({
+    q: "name = 'jardin-barangeon-save.json' and trashed = false",
+    orderBy: "createdTime desc",
+    pageSize: 1,
+    fields: "files(id,name)"
+  }).then(res=>{
+    let files = res.result.files;
+    if(!files || files.length === 0){
+      updateDriveStatus("Aucun fichier de sauvegarde trouvé sur Drive.");
+      return;
+    }
+    let fileId = files[0].id;
+    currentFileId = fileId;
+    updateDriveStatus("Fichier trouvé (id: "+fileId+"), chargement...");
+
+    gapi.client.drive.files.get({
+      fileId: fileId,
+      alt: "media"
+    }).then(fileRes=>{
+      try{
+        let obj = fileRes.result;
+        structures = obj.structures || [];
+        planches   = obj.planches   || {};
+        tasks      = obj.tasks      || [];
+        save();
+        displayStructures();
+        updateDriveStatus("Sauvegarde Drive chargée ✔");
+      }catch(e){
+        console.error(e);
+        updateDriveStatus("Erreur de lecture du fichier de sauvegarde.");
+      }
+    }, err=>{
+      console.error(err);
+      updateDriveStatus("Erreur lors du chargement du fichier Drive.");
+    });
+  }, err=>{
+    console.error(err);
+    updateDriveStatus("Erreur lors de la recherche des fichiers Drive.");
+  });
+}
+
+// --------- INIT ----------
+displayStructures();
+refreshBackupTextbox();
+
+// Appeler gapiLoaded quand la lib est prête
+if(typeof gapi !== "undefined"){
+  // léger délai pour éviter problèmes de timing
+  setTimeout(()=>{ gapiLoaded(); }, 1000);
+}
+</script>
+
+</body>
+</html>
